@@ -759,38 +759,48 @@ export function buildPuppy({ THREE, part, pbr }: Builder) {
 function buildWorld(builder: Builder) {
   const { THREE, part, pbr } = builder;
   const world = new THREE.Group();
-  // A low, machined display plinth. The robot is the only subject.
-  const graphite = pbr(0x303844, { roughness: 0.65, metalness: 0.45 });
-  const top = pbr(0x59616b, { roughness: 0.78, metalness: 0.22 });
-  const edge = pbr(0x87919c, { roughness: 0.38, metalness: 0.7 });
-  world.add(part(new THREE.CylinderGeometry(1.05, 1.02, 0.12, 96), graphite, { position: [0, -0.09, 0] }));
-  world.add(part(new THREE.CylinderGeometry(1.035, 1.05, 0.035, 96), top, { position: [0, -0.012, 0] }));
-  const trim = part(new THREE.TorusGeometry(1.035, 0.009, 8, 96), edge, { rotation: [Math.PI / 2, 0, 0], position: [0, -0.022, 0], shadow: false });
-  world.add(trim);
-  // One recessed light strip, rather than floating effects and moving props.
-  const strip = pbr(0x76cbd0, { roughness: 0.45, metalness: 0.3, emissive: 0x40848b, emissiveIntensity: 0.35 });
-  world.add(part(new THREE.TorusGeometry(1.026, 0.007, 8, 96), strip, { rotation: [Math.PI / 2, 0, 0], position: [0, -0.084, 0], shadow: false }));
-  const groove = new THREE.MeshBasicMaterial({ color: 0x28313b, transparent: true, opacity: 0.22, depthWrite: false });
-  [0.76, 0.94].forEach((radius) => {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(radius, radius + 0.003, 96), groove);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.007;
-    world.add(ring);
-  });
-  // A diffuse floor shadow keeps the plinth grounded against the page.
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext("2d")!;
-  const gradient = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
-  gradient.addColorStop(0, "rgba(20,27,36,0.22)");
-  gradient.addColorStop(0.55, "rgba(20,27,36,0.10)");
-  gradient.addColorStop(1, "rgba(20,27,36,0)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 128, 128);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -0.17;
-  world.add(shadow);
+  // An octagonal workshop base: a flush deck, beveled edges and load-bearing feet.
+  const graphite = pbr(0x222a32, { roughness: 0.6, metalness: 0.5 });
+  const deck = pbr(0x56616c, { roughness: 0.66, metalness: 0.38 });
+  const bevel = pbr(0x929ca4, { roughness: 0.34, metalness: 0.72 });
+  const rubber = pbr(0x14191e, { roughness: 0.96, metalness: 0 });
+  const brass = pbr(0xc89743, { roughness: 0.45, metalness: 0.55 });
+  const plinth = new THREE.Group();
+  plinth.rotation.y = Math.PI / 8;
+  const layer = (top: number, bottom: number, height: number, y: number, material: ThreeTypes.Material) => {
+    plinth.add(part(new THREE.CylinderGeometry(top, bottom, height, 8), material, { position: [0, y, 0] }));
+  };
+  layer(0.91, 0.96, 0.04, -0.014, bevel); // top face exactly y = 0.006
+  layer(0.96, 0.96, 0.115, -0.0915, graphite);
+  layer(0.96, 0.99, 0.025, -0.1615, bevel);
+  layer(0.99, 0.95, 0.035, -0.1915, graphite);
+  // An inset, non-reflective traction surface rather than a polished skating rink.
+  const grip = part(new THREE.CylinderGeometry(0.855, 0.855, 0.003, 8), deck, { position: [0, 0.0055, 0] });
+  plinth.add(grip);
+  for (let i = 0; i < 8; i += 1) {
+    const angle = i * Math.PI / 4;
+    const x = Math.sin(angle) * 0.82;
+    const z = Math.cos(angle) * 0.82;
+    // Recessed fastener with an actual cut slot, on the face of the deck.
+    plinth.add(part(new THREE.CylinderGeometry(0.021, 0.021, 0.004, 12), rubber, { position: [x, 0.008, z], shadow: false }));
+    plinth.add(part(new THREE.BoxGeometry(0.021, 0.001, 0.003), bevel, { position: [x, 0.0105, z], rotation: [0, angle, 0], shadow: false }));
+    // Small warm metal inserts follow the front edge, never float above it.
+    if (i % 2 === 0) {
+      const insert = part(new THREE.BoxGeometry(0.21, 0.025, 0.008), brass, { position: [Math.sin(angle + Math.PI / 8) * 0.89, -0.095, Math.cos(angle + Math.PI / 8) * 0.89], rotation: [0, angle + Math.PI / 8, 0], shadow: false });
+      plinth.add(insert);
+    }
+  }
+  for (const x of [-0.52, 0.52]) for (const z of [-0.52, 0.52]) {
+    plinth.add(part(new THREE.CylinderGeometry(0.075, 0.09, 0.065, 20), rubber, { position: [x, -0.2395, z] }));
+    plinth.add(part(new THREE.CylinderGeometry(0.083, 0.083, 0.012, 20), bevel, { position: [x, -0.213, z] }));
+  }
+  world.add(plinth);
+  // The floor catches the same directional light as the character and base.
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 4.8), new THREE.ShadowMaterial({ opacity: 0.18, depthWrite: false }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.272;
+  floor.receiveShadow = true;
+  world.add(floor);
   // Empty theme groups keep the shared light transition API consistent.
   const sun = new THREE.Group();
   const moon = new THREE.Group();
@@ -842,6 +852,12 @@ export function ToyAvatar() {
 
       const { world, sun, moon, stars, starMaterial, sparkles, update: updateWorld, groundAt } = buildWorld(builder);
       rig.add(world);
+      world.traverse((node) => {
+        const mesh = node as ThreeTypes.Mesh;
+        if (!mesh.isMesh) return;
+        track(mesh.geometry);
+        (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(track);
+      });
 
       // The robot loads in after the island is up; this group holds it.
       const character = new THREE.Group();
@@ -932,6 +948,8 @@ export function ToyAvatar() {
         mover: ReturnType<typeof createMover>;
         poser: ReturnType<typeof createRobotPoser>;
         age: number;
+        feet: ThreeTypes.Object3D[];
+        soleReference: number;
       };
       let robot: Robot | null = null;
       let clickIndex = 0;
@@ -943,7 +961,21 @@ export function ToyAvatar() {
         .then((rig) => {
           if (disposed) return;
           character.add(rig.root);
-          robot = { rig, mover: createMover(THREE, rig), poser: createRobotPoser(THREE, rig, character), age: 0 };
+          const mover = createMover(THREE, rig);
+          const feet: ThreeTypes.Object3D[] = [];
+          rig.root.traverse((node) => {
+            if (/(Left|Right)(Foot|ToeBase)$/.test(node.name)) feet.push(node);
+          });
+          rig.mixer.update(0);
+          rig.root.updateMatrixWorld(true);
+          const point = new THREE.Vector3();
+          let soleReference = Infinity;
+          feet.forEach((foot) => {
+            foot.getWorldPosition(point);
+            character.worldToLocal(point);
+            soleReference = Math.min(soleReference, point.y);
+          });
+          robot = { rig, mover, poser: createRobotPoser(THREE, rig, character), age: 0, feet, soleReference };
           sync();
         })
         .catch(() => {
@@ -954,6 +986,7 @@ export function ToyAvatar() {
         if (robot?.mover.play(name)) idleFor = 0;
       }
 
+      const footPoint = new THREE.Vector3();
       function updateRobot(delta: number) {
         if (!robot) return;
         robot.age += delta;
@@ -961,6 +994,19 @@ export function ToyAvatar() {
         // Head follows the cursor, mostly while idling.
         lookWeight += ((robot.mover.busy ? 0.25 : 1) - lookWeight) * (1 - Math.exp(-delta * 4));
         robot.poser.apply(gaze.x * 0.85 * lookWeight, -gaze.y * 0.45 * lookWeight);
+        // Cancel vertical clip drift using the animated support foot, preserving
+        // the model's measured ankle-to-sole offset without scanning every vertex.
+        if (robot.feet.length) {
+          character.updateMatrixWorld(true);
+          let support = Infinity;
+          robot.feet.forEach((foot) => {
+            foot.getWorldPosition(footPoint);
+            character.worldToLocal(footPoint);
+            support = Math.min(support, footPoint.y);
+          });
+          robot.rig.root.position.y += robot.soleReference - support;
+          robot.rig.root.updateMatrixWorld(true);
+        }
         // Every so often while idle, do a small gesture on his own.
         if (!robot.mover.busy) {
           idleFor += delta;
@@ -1088,7 +1134,7 @@ export function ToyAvatar() {
         }
         const ease = 1 - Math.pow(1 - intro, 3);
         rig.rotation.y = dragYaw + gaze.x * 0.08;
-        rig.rotation.x = -gaze.y * 0.015;
+        rig.rotation.x = 0;
         rig.position.y = (1 - ease) * -0.16;
         rig.scale.setScalar(0.85 + ease * 0.15);
         // Pop off / back onto the island when the scroll guide takes over.
