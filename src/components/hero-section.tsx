@@ -62,6 +62,32 @@ function SplitWord({ word, offset = 0 }: { word: string; offset?: number }) {
   );
 }
 
+function HeroGreeting({ ready, reduced }: { ready: boolean; reduced: boolean }) {
+  const lines = ["A little personality.", "Click to say hello!"];
+  const total = lines[0].length + lines[1].length;
+  const [typed, setTyped] = useState(0);
+
+  useEffect(() => {
+    if (!ready || reduced) return;
+    const start = performance.now();
+    const timer = window.setInterval(() => {
+      const next = Math.min(total, Math.floor((performance.now() - start) / 42));
+      setTyped(next);
+      if (next === total) window.clearInterval(timer);
+    }, 42);
+    return () => window.clearInterval(timer);
+  }, [ready, reduced, total]);
+
+  const visible = ready ? (reduced ? total : typed) : 0;
+  return <div className={`hero-robot-note${visible === total ? " is-written" : ""}`} aria-hidden="true">
+    <span className="hero-typewriter">
+      <span className="hero-typewriter-line">{lines[0].slice(0, visible)}</span>
+      <span className="hero-typewriter-line">{lines[1].slice(0, Math.max(0, visible - lines[0].length))}</span>
+    </span>
+    <svg viewBox="0 0 115 56"><path pathLength="1" d="M5 8c8 23 30 31 49 20S48 4 42 19s27 31 62 18m-13-9 15 10-17 7" /></svg>
+  </div>;
+}
+
 export function HeroSection() {
   const hydrated = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
   const reduced = useReducedMotion();
@@ -119,23 +145,7 @@ export function HeroSection() {
         </motion.div>
 
         <motion.div className="hero-stage" style={{ y: motionEnabled ? stageY : 0 }}>
-          <a className="hero-desk-note" href="#work" aria-label="Turning ideas into real products. Explore my projects.">
-            <span className="hero-desk-tape" aria-hidden="true" />
-            <span className="hero-desk-label">FROM MY DESK</span>
-            <strong>Turning ideas into<br />real products<span>.</span></strong>
-            <span className="hero-desk-description">AI, full-stack & a little curiosity.</span>
-            <span className="hero-desk-footer"><span>BUILT WITH CURIOSITY</span><span aria-hidden="true">&lt;/&gt;</span></span>
-          </a>
-          <div className={`hero-robot-note${greetingReady ? " is-ready" : ""}`} aria-hidden="true">
-            <span className="hero-typewriter">
-              {["A little personality.", "Click to say hello!"].map((line, lineIndex) => (
-                <span className="hero-typewriter-line" key={line}>
-                  {Array.from(line).map((char, index) => <span key={index} style={{ "--char": index + lineIndex * 21 } as CSSProperties}>{char}</span>)}
-                </span>
-              ))}
-            </span>
-            <svg viewBox="0 0 115 56"><path pathLength="1" d="M5 8c8 23 30 31 49 20S48 4 42 19s27 31 62 18m-13-9 15 10-17 7" /></svg>
-          </div>
+          <HeroGreeting ready={greetingReady} reduced={Boolean(reduced)} />
           <HeroAvatar />
         </motion.div>
       </div>
