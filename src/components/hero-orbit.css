@@ -62,3 +62,7 @@
 .hero-world.hero-orbit--loading .hero-orbit__fallback {
   opacity: 0;
 }
+
+/* Fit the complete studio pedestal beside the copy without the old sky props. */
+.hero-world { height: clamp(440px, 66dvh, 620px); }
+@media (max-width: 639px) { .hero-world { height: 460px; } }

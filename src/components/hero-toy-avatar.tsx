@@ -797,7 +797,7 @@ function buildWorld(builder: Builder) {
   const stars = new THREE.Group();
   const starMaterial = new THREE.PointsMaterial();
   const sparkles: Array<{ mesh: ThreeTypes.Mesh; material: ThreeTypes.MeshBasicMaterial; phase: number; size: number }> = [];
-  const update = () => {};
+  const update = (_elapsed: number, _delta: number) => { void _elapsed; void _delta; };
   const groundAt = (_x: number, _z: number) => { void _x; void _z; return 0.006; };
   return { world, sun, moon, stars, starMaterial, sparkles, update, groundAt };
 }

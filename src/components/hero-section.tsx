@@ -71,26 +71,9 @@ export function HeroSection() {
   const { scrollY } = useScroll();
   const copyY = useTransform(scrollY, [0, 900], [0, -40]);
   const stageY = useTransform(scrollY, [0, 900], [0, 60]);
-  const shapeY = useTransform(scrollY, [0, 900], [0, 140]);
-  const shapeRotate = useTransform(scrollY, [0, 900], [0, -25]);
 
   return (
     <section id="top" className="hero neo-grid-bg" aria-labelledby="hero-title">
-      {/* Decorative shapes */}
-      <motion.span
-        aria-hidden="true"
-        className="hero-shape hero-shape-star"
-        style={{ y: motionEnabled ? shapeY : 0, rotate: motionEnabled ? shapeRotate : 0 }}
-      />
-      <motion.span
-        aria-hidden="true"
-        className="hero-shape hero-shape-pill"
-        style={{ y: motionEnabled ? shapeY : 0 }}
-      />
-      <svg className="hero-shape hero-squiggle" viewBox="0 0 160 40" aria-hidden="true">
-        <path d="M4 30 Q 20 4, 36 22 T 68 22 T 100 22 T 132 22 T 156 14" />
-      </svg>
-
       <div className="hero-inner">
         <motion.div className="hero-copy" style={{ y: motionEnabled ? copyY : 0 }}>
           <h1 id="hero-title" className="hero-name">

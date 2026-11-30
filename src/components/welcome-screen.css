@@ -232,3 +232,6 @@
 .is-opening .welcome-stamp-shadow { animation: welcome-paper-depart 650ms cubic-bezier(.65,0,.25,1) both; }
 @keyframes welcome-paper-depart { to { opacity: 0; transform: translate3d(0,-35px,0) rotate(-1deg) scale(1.025); } }
 @media (prefers-reduced-motion: reduce) { .welcome-screen { transition: none; } }
+
+.welcome-letter:focus-visible .welcome-name { text-decoration: none; }
+.welcome-letter:focus-visible .welcome-stamp-inner { box-shadow: inset 0 0 0 2px #fffbed; }
