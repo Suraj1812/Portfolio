@@ -7,6 +7,7 @@ import { MetricsTicker } from "@/components/metrics-ticker";
 import { ResumeSection } from "@/components/resume-section";
 import { ScrollGuide } from "@/components/scroll-guide";
 import { SelectedWork } from "@/components/selected-work";
+import { WelcomeScreen } from "@/components/welcome-screen";
 import { portfolioProjects } from "@/lib/portfolio-data";
 import { siteConfig } from "@/lib/site";
 
@@ -69,11 +70,12 @@ const structuredData = {
 export default function HomePage() {
   return (
     <>
+      <WelcomeScreen />
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
       <FloatingNavbar />
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1}>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

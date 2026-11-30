@@ -647,8 +647,20 @@ export function ScrollGuide() {
       };
     }
 
-    void build();
+    // The guide is only needed once the reader leaves the hero. Do not build a
+    // second WebGL renderer while the welcome is animating or the hero is loading.
+    let started = false;
+    const startWhenNeeded = () => {
+      if (started || disposed || window.scrollY < window.innerHeight * 0.45 || document.querySelector(".welcome-screen[open]")) return;
+      started = true;
+      window.removeEventListener("scroll", startWhenNeeded);
+      void build();
+    };
+    window.addEventListener("scroll", startWhenNeeded, { passive: true });
+    const startFrame = requestAnimationFrame(startWhenNeeded);
     return () => {
+      cancelAnimationFrame(startFrame);
+      window.removeEventListener("scroll", startWhenNeeded);
       disposed = true;
       destroy();
     };

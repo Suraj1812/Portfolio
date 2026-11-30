@@ -330,7 +330,7 @@ export async function lightScene(
   key.position.set(-2.4, 3.8, 3.4);
   if (options.shadows) {
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 14;
     key.shadow.camera.left = key.shadow.camera.bottom = -2.4;
@@ -758,485 +758,47 @@ export function buildPuppy({ THREE, part, pbr }: Builder) {
  */
 function buildWorld(builder: Builder) {
   const { THREE, part, pbr } = builder;
-  const random = seeded(42);
   const world = new THREE.Group();
-  const R = 1.25;
-  const CYAN_GLOW = 0x5ee7ff;
-
-  const canvasTexture = (width: number, height: number, draw: (context: CanvasRenderingContext2D) => void) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    draw(canvas.getContext("2d")!);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    return texture;
-  };
-  const glowTexture = (stops: Array<[number, string]>, size = 256) =>
-    canvasTexture(size, size, (context) => {
-      const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-      stops.forEach(([offset, color]) => gradient.addColorStop(offset, color));
-      context.fillStyle = gradient;
-      context.fillRect(0, 0, size, size);
-    });
-  const glowMaterial = (texture: ThreeTypes.Texture, opacity: number, additive = false) =>
-    new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      opacity,
-      depthWrite: false,
-      toneMapped: false,
-      side: THREE.DoubleSide,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-  const neon = (color: number, opacity = 1) =>
-    new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, toneMapped: false, depthWrite: opacity >= 1 });
-
-  // ---------- Hover-pad deck ----------
-  const deckSize = 1024;
-  const drawDeck = (context: CanvasRenderingContext2D, glowOnly: boolean) => {
-    const c = deckSize / 2;
-    if (!glowOnly) {
-      const base = context.createRadialGradient(c, c, 0, c, c, c);
-      base.addColorStop(0, "#3a4356");
-      base.addColorStop(1, "#232a38");
-      context.fillStyle = base;
-    } else context.fillStyle = "#000";
-    context.fillRect(0, 0, deckSize, deckSize);
-    context.translate(c, c);
-    const seam = glowOnly ? "rgba(0,0,0,0)" : "#151a24";
-    // Concentric panel seams and radial plate joints.
-    context.lineWidth = 6;
-    context.strokeStyle = seam;
-    [0.36, 0.64, 0.9].forEach((r) => {
-      context.beginPath();
-      context.arc(0, 0, r * c, 0, Math.PI * 2);
-      context.stroke();
-    });
-    for (let i = 0; i < 16; i += 1) {
-      const a = (i / 16) * Math.PI * 2;
-      context.beginPath();
-      context.moveTo(Math.cos(a) * 0.36 * c, Math.sin(a) * 0.36 * c);
-      context.lineTo(Math.cos(a) * 0.98 * c, Math.sin(a) * 0.98 * c);
-      context.stroke();
-    }
-    if (!glowOnly) {
-      // Rivets and lighter plate highlights.
-      context.fillStyle = "#56607a";
-      for (let i = 0; i < 48; i += 1) {
-        const a = (i / 48) * Math.PI * 2;
-        context.beginPath();
-        context.arc(Math.cos(a) * 0.94 * c, Math.sin(a) * 0.94 * c, 5, 0, Math.PI * 2);
-        context.fill();
-      }
-    }
-    // Glowing lines: the landing circle, dashed guide ring and chevrons.
-    context.strokeStyle = glowOnly ? "#5ee7ff" : "#7beaff";
-    context.lineWidth = 9;
-    context.beginPath();
-    context.arc(0, 0, 0.28 * c, 0, Math.PI * 2);
-    context.stroke();
-    context.lineWidth = 5;
-    context.setLineDash([22, 18]);
-    context.beginPath();
-    context.arc(0, 0, 0.5 * c, 0, Math.PI * 2);
-    context.stroke();
-    context.setLineDash([]);
-    for (let i = 0; i < 4; i += 1) {
-      context.save();
-      context.rotate((i / 4) * Math.PI * 2 + Math.PI / 4);
-      context.lineWidth = 7;
-      context.beginPath();
-      context.moveTo(-26, -0.78 * c);
-      context.lineTo(0, -0.72 * c);
-      context.lineTo(26, -0.78 * c);
-      context.stroke();
-      context.restore();
-    }
-  };
-  const deckMap = canvasTexture(deckSize, deckSize, (context) => drawDeck(context, false));
-  const deckGlow = canvasTexture(deckSize, deckSize, (context) => drawDeck(context, true));
-  const deckMaterial = new THREE.MeshPhysicalMaterial({
-    map: deckMap,
-    emissiveMap: deckGlow,
-    emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: 1.4,
-    metalness: 0.75,
-    roughness: 0.38,
-    clearcoat: 0.4,
-    clearcoatRoughness: 0.3,
+  // A low, machined display plinth. The robot is the only subject.
+  const graphite = pbr(0x303844, { roughness: 0.65, metalness: 0.45 });
+  const top = pbr(0x59616b, { roughness: 0.78, metalness: 0.22 });
+  const edge = pbr(0x87919c, { roughness: 0.38, metalness: 0.7 });
+  world.add(part(new THREE.CylinderGeometry(1.05, 1.02, 0.12, 96), graphite, { position: [0, -0.09, 0] }));
+  world.add(part(new THREE.CylinderGeometry(1.035, 1.05, 0.035, 96), top, { position: [0, -0.012, 0] }));
+  const trim = part(new THREE.TorusGeometry(1.035, 0.009, 8, 96), edge, { rotation: [Math.PI / 2, 0, 0], position: [0, -0.022, 0], shadow: false });
+  world.add(trim);
+  // One recessed light strip, rather than floating effects and moving props.
+  const strip = pbr(0x76cbd0, { roughness: 0.45, metalness: 0.3, emissive: 0x40848b, emissiveIntensity: 0.35 });
+  world.add(part(new THREE.TorusGeometry(1.026, 0.007, 8, 96), strip, { rotation: [Math.PI / 2, 0, 0], position: [0, -0.084, 0], shadow: false }));
+  const groove = new THREE.MeshBasicMaterial({ color: 0x28313b, transparent: true, opacity: 0.22, depthWrite: false });
+  [0.76, 0.94].forEach((radius) => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius, radius + 0.003, 96), groove);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.007;
+    world.add(ring);
   });
-  const deck = part(new THREE.CircleGeometry(R, 96), deckMaterial, { shadow: false, rotation: [-Math.PI / 2, 0, 0], position: [0, 0.001, 0] });
-  world.add(deck);
-
-  const steel = pbr(0x3b4456, { roughness: 0.35, metalness: 0.85, clearcoat: 0.5 });
-  const darkSteel = pbr(0x1f2533, { roughness: 0.45, metalness: 0.8 });
-  const brightSteel = pbr(0x9aa6bd, { roughness: 0.25, metalness: 0.95, clearcoat: 0.6 });
-  world.add(part(new THREE.CylinderGeometry(R, R, 0.08, 96), steel, { position: [0, -0.04, 0] }));
-  world.add(part(new THREE.TorusGeometry(R, 0.045, 16, 128), brightSteel, { rotation: [Math.PI / 2, 0, 0], position: [0, -0.01, 0] }));
-  const rimGlow = neon(CYAN_GLOW);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.035, 0.014, 10, 160), rimGlow);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = -0.055;
-  world.add(rim);
-
-  // Underside: stepped hull tapering to the thruster.
-  world.add(part(new THREE.CylinderGeometry(R - 0.02, 0.62, 0.3, 96), darkSteel, { position: [0, -0.23, 0] }));
-  world.add(part(new THREE.TorusGeometry(0.64, 0.03, 12, 96), brightSteel, { rotation: [Math.PI / 2, 0, 0], position: [0, -0.385, 0] }));
-  world.add(part(new THREE.CylinderGeometry(0.6, 0.32, 0.28, 64), steel, { position: [0, -0.53, 0] }));
-  world.add(part(new THREE.CylinderGeometry(0.3, 0.24, 0.1, 48), darkSteel, { position: [0, -0.72, 0] }));
-  // Hull vents with blinking status lights.
-  const blinkers: Array<{ mesh: ThreeTypes.Mesh; phase: number }> = [];
-  for (let i = 0; i < 12; i += 1) {
-    const a = (i / 12) * Math.PI * 2;
-    const vent = new THREE.Group();
-    vent.position.set(Math.cos(a) * 0.98, -0.2, Math.sin(a) * 0.98);
-    vent.rotation.y = -a + Math.PI / 2;
-    vent.rotation.x = 0.0;
-    vent.add(part(new THREE.BoxGeometry(0.16, 0.06, 0.03), brightSteel, { shadow: false }));
-    const light = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), neon(i % 3 === 0 ? 0xff8a3d : CYAN_GLOW));
-    light.position.set(0.1, 0, 0.02);
-    vent.add(light);
-    world.add(vent);
-    blinkers.push({ mesh: light, phase: i * 0.9 });
-  }
-  // Thruster: glowing ring, hot core and a soft beam below.
-  const thrusterRing = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 12, 48), neon(CYAN_GLOW));
-  thrusterRing.rotation.x = Math.PI / 2;
-  thrusterRing.position.y = -0.775;
-  world.add(thrusterRing);
-  const core = new THREE.Mesh(new THREE.CircleGeometry(0.19, 48), neon(0xd8fbff));
-  core.rotation.x = Math.PI / 2;
-  core.position.y = -0.772;
-  world.add(core);
-  const beamTexture = canvasTexture(64, 256, (context) => {
-    const gradient = context.createLinearGradient(0, 0, 0, 256);
-    gradient.addColorStop(0, "rgba(140,240,255,0.9)");
-    gradient.addColorStop(1, "rgba(140,240,255,0)");
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, 64, 256);
-  });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.42, 0.9, 40, 1, true), glowMaterial(beamTexture, 0.55, true));
-  beam.position.y = -1.22;
-  world.add(beam);
-
-  // Antenna pylons around the rim with blinking tips.
-  for (let i = 0; i < 6; i += 1) {
-    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    if (Math.sin(a) > 0.5) continue; // keep the front edge clear
-    const x = Math.cos(a) * (R - 0.08);
-    const z = Math.sin(a) * (R - 0.08);
-    world.add(part(new THREE.CylinderGeometry(0.035, 0.05, 0.08, 16), brightSteel, { position: [x, 0.04, z] }));
-    world.add(part(new THREE.CylinderGeometry(0.008, 0.012, 0.38, 8), steel, { position: [x, 0.27, z] }));
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 8), neon(i % 2 ? 0xff5a5a : CYAN_GLOW));
-    tip.position.set(x, 0.47, z);
-    world.add(tip);
-    blinkers.push({ mesh: tip, phase: i * 1.7 });
-  }
-
-  // Cyan bounce light from the deck so the robot picks up the glow.
-  const deckLight = new THREE.PointLight(CYAN_GLOW, 1.4, 3.2, 1.6);
-  deckLight.position.set(0, 0.25, 0.55);
-  world.add(deckLight);
-
-  // ---------- Holo rings around the robot ----------
-  const holo = (opacity: number) =>
-    new THREE.MeshBasicMaterial({ color: CYAN_GLOW, transparent: true, opacity, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.46, 96), holo(0.7));
-  floorRing.rotation.x = -Math.PI / 2;
-  floorRing.position.y = 0.01;
-  world.add(floorRing);
-
-  // ---------- Holographic UI panels ----------
-  const panelTexture = (kind: number) =>
-    canvasTexture(512, 320, (context) => {
-      context.fillStyle = "rgba(30,160,200,0.14)";
-      context.fillRect(0, 0, 512, 320);
-      context.strokeStyle = "rgba(120,240,255,0.95)";
-      context.lineWidth = 6;
-      context.strokeRect(6, 6, 500, 308);
-      context.fillStyle = "rgba(120,240,255,0.95)";
-      context.fillRect(6, 6, 500, 38);
-      context.fillStyle = "#06222c";
-      context.font = "bold 22px monospace";
-      context.fillText(["SYS // ONLINE", "AI.CORE v2.6", "RADAR // SCAN"][kind], 22, 33);
-      context.fillStyle = "rgba(160,245,255,0.95)";
-      context.strokeStyle = "rgba(160,245,255,0.95)";
-      if (kind === 0) {
-        for (let i = 0; i < 9; i += 1) {
-          const h = 40 + ((i * 37) % 170);
-          context.fillRect(34 + i * 50, 290 - h, 30, h);
-        }
-      } else if (kind === 1) {
-        context.font = "20px monospace";
-        ["> load model('llm')", "> embed(docs) ... ok", "> rag.query(user)", "> agent.run()", "> deploy --prod", "  status: 200 OK"].forEach((line, i) => {
-          context.fillText(line, 24, 84 + i * 36);
-        });
-      } else {
-        context.lineWidth = 3;
-        [40, 80, 120].forEach((r) => {
-          context.beginPath();
-          context.arc(256, 180, r, 0, Math.PI * 2);
-          context.stroke();
-        });
-        context.beginPath();
-        context.moveTo(256, 180);
-        context.lineTo(256 + 118, 120);
-        context.stroke();
-        [[300, 140], [210, 230], [330, 220]].forEach(([x, y]) => {
-          context.beginPath();
-          context.arc(x, y, 7, 0, Math.PI * 2);
-          context.fill();
-        });
-      }
-    });
-  const panels: Array<{ mesh: ThreeTypes.Mesh; baseY: number; phase: number }> = [];
-  ([
-    [-0.95, 1.55, -0.35, 0.45],
-    [0.98, 1.3, -0.45, -0.5],
-    [-0.75, 0.75, 0.25, 0.7],
-  ] as const).forEach(([x, y, z, turnY], kind) => {
-    const material = glowMaterial(panelTexture(kind), 0.92, true);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.325), material);
-    mesh.position.set(x, y, z);
-    mesh.rotation.set(0, turnY, 0);
-    world.add(mesh);
-    panels.push({ mesh, baseY: y, phase: kind * 2.1 });
-  });
-
-  // ---------- Drones orbiting the pad ----------
-  const drones: Array<{ group: ThreeTypes.Group; rotors: ThreeTypes.Object3D[]; eye: ThreeTypes.Mesh; phase: number; radius: number; height: number }> = [];
-  [[0, 1.15, 1.55], [Math.PI, 1.35, 0.95]].forEach(([phase, radius, height]) => {
-    const group = new THREE.Group();
-    group.add(part(new THREE.SphereGeometry(0.06, 24, 16), brightSteel, { scale: [1, 0.55, 1] }));
-    group.add(part(new THREE.SphereGeometry(0.035, 20, 12), darkSteel, { position: [0, -0.02, 0], scale: [1, 0.6, 1] }));
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), neon(CYAN_GLOW));
-    eye.position.set(0, -0.005, 0.055);
-    group.add(eye);
-    const rotors: ThreeTypes.Object3D[] = [];
-    for (let i = 0; i < 4; i += 1) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      group.add(part(new THREE.BoxGeometry(0.11, 0.008, 0.012), steel, { shadow: false, position: [Math.cos(a) * 0.06, 0.008, Math.sin(a) * 0.06], rotation: [0, -a, 0] }));
-      const rotor = new THREE.Mesh(new THREE.CircleGeometry(0.04, 20), new THREE.MeshBasicMaterial({ color: 0xcfe9ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
-      rotor.rotation.x = -Math.PI / 2;
-      rotor.position.set(Math.cos(a) * 0.115, 0.016, Math.sin(a) * 0.115);
-      group.add(rotor);
-      rotors.push(rotor);
-    }
-    world.add(group);
-    drones.push({ group, rotors, eye, phase, radius, height });
-  });
-
-  // ---------- Day: a ringed planet; night: moon and stars ----------
+  // A diffuse floor shadow keeps the plinth grounded against the page.
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d")!;
+  const gradient = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  gradient.addColorStop(0, "rgba(20,27,36,0.22)");
+  gradient.addColorStop(0.55, "rgba(20,27,36,0.10)");
+  gradient.addColorStop(1, "rgba(20,27,36,0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 128, 128);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = -0.17;
+  world.add(shadow);
+  // Empty theme groups keep the shared light transition API consistent.
   const sun = new THREE.Group();
-  sun.position.set(1.15, 2.3, -1.6);
-  const planetTexture = canvasTexture(512, 256, (context) => {
-    const bands = ["#ffb26b", "#ffd29a", "#f59a5c", "#ffe0b8", "#f7a86e", "#ffc585", "#ec8f55", "#ffd8a8"];
-    let y = 0;
-    while (y < 256) {
-      const h = 10 + random() * 26;
-      context.fillStyle = bands[Math.floor(random() * bands.length)];
-      context.fillRect(0, y, 512, h);
-      y += h;
-    }
-    context.globalAlpha = 0.25;
-    for (let i = 0; i < 40; i += 1) {
-      context.fillStyle = random() > 0.5 ? "#fff1dc" : "#c9703f";
-      context.fillRect(random() * 512, random() * 256, 40 + random() * 120, 2 + random() * 4);
-    }
-  });
-  const planet = new THREE.Mesh(
-    new THREE.SphereGeometry(0.3, 64, 48),
-    new THREE.MeshStandardMaterial({ map: planetTexture, roughness: 0.9, emissive: 0xff9a50, emissiveIntensity: 0.18 }),
-  );
-  planet.rotation.z = 0.35;
-  sun.add(planet);
-  const ringTexture = canvasTexture(512, 16, (context) => {
-    for (let x = 0; x < 512; x += 1) {
-      const t = x / 512;
-      const alpha = 0.15 + 0.6 * Math.abs(Math.sin(t * 19)) * (1 - Math.abs(t - 0.5) * 1.2);
-      context.fillStyle = `rgba(255, 222, 180, ${alpha.toFixed(3)})`;
-      context.fillRect(x, 0, 1, 16);
-    }
-  });
-  const ringGeometry = new THREE.RingGeometry(0.4, 0.62, 128, 1);
-  {
-    // Map the strip texture radially across the ring.
-    const position = ringGeometry.attributes.position as ThreeTypes.BufferAttribute;
-    const uv = ringGeometry.attributes.uv as ThreeTypes.BufferAttribute;
-    for (let i = 0; i < position.count; i += 1) {
-      const r = Math.hypot(position.getX(i), position.getY(i));
-      uv.setXY(i, (r - 0.4) / 0.22, 0.5);
-    }
-  }
-  const rays = new THREE.Mesh(ringGeometry, new THREE.MeshBasicMaterial({ map: ringTexture, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
-  rays.rotation.set(1.2, 0.2, 0.35);
-  sun.add(rays);
-  const planetGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    glowMaterial(glowTexture([[0, "rgba(255,200,140,0.5)"], [0.4, "rgba(255,170,110,0.16)"], [0.75, "rgba(255,160,100,0)"], [1, "rgba(255,160,100,0)"]]), 1),
-  );
-  planetGlow.scale.setScalar(1.7);
-  planetGlow.position.z = -0.35;
-  sun.add(planetGlow);
-  world.add(sun);
-
   const moon = new THREE.Group();
-  moon.position.copy(sun.position);
-  const moonSurface = new THREE.MeshStandardMaterial({ color: 0xe9edf6, roughness: 0.95, emissive: 0xc9d4ff, emissiveIntensity: 0.32 });
-  moon.add(new THREE.Mesh(roughen(new THREE.SphereGeometry(0.26, 64, 48), 0.004, 6, 17), moonSurface));
-  const craterMaterial = new THREE.MeshStandardMaterial({ color: 0xa3abbe, roughness: 1, emissive: 0x7c88ac, emissiveIntensity: 0.25 });
-  ([[-0.09, 0.08, 0.05], [0.07, -0.06, 0.04], [0.1, 0.1, 0.028], [-0.04, -0.12, 0.03], [-0.13, -0.02, 0.022]] as const).forEach(([cx, cy, r]) => {
-    const cz = Math.sqrt(Math.max(0, 0.26 * 0.26 - cx * cx - cy * cy));
-    const crater = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), craterMaterial);
-    crater.position.set(cx, cy, cz - r * 0.55);
-    crater.scale.set(1, 1, 0.35);
-    crater.lookAt(cx * 4, cy * 4, cz * 4);
-    moon.add(crater);
-  });
-  const moonGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    glowMaterial(glowTexture([[0, "rgba(220,230,255,0.75)"], [0.32, "rgba(170,190,255,0.32)"], [0.6, "rgba(130,150,240,0.08)"], [0.8, "rgba(120,140,230,0)"], [1, "rgba(120,140,230,0)"]]), 1),
-  );
-  moonGlow.scale.setScalar(1.6);
-  moonGlow.position.z = -0.03;
-  moon.add(moonGlow);
-  moon.scale.setScalar(0.001);
-  moon.visible = false;
-  world.add(moon);
-
-  const starCount = 120;
-  const starPositions = new Float32Array(starCount * 3);
-  for (let i = 0; i < starCount; i += 1) {
-    starPositions.set([(random() - 0.5) * 3.6, 1.15 + random() * 2.1, -2.2 - random() * 0.6], i * 3);
-  }
-  const starGeometry = new THREE.BufferGeometry();
-  starGeometry.setAttribute("position", new THREE.Float32BufferAttribute(starPositions, 3));
-  const starMaterial = new THREE.PointsMaterial({
-    color: 0xfdf6d8,
-    size: 0.055,
-    map: glowTexture([[0, "rgba(255,255,255,1)"], [0.35, "rgba(255,250,220,0.6)"], [1, "rgba(255,250,220,0)"]], 64),
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const stars = new THREE.Points(starGeometry, starMaterial);
-  stars.visible = false;
-  world.add(stars);
-
-  const sparkleTexture = canvasTexture(128, 128, (context) => {
-    const glow = context.createRadialGradient(64, 64, 0, 64, 64, 30);
-    glow.addColorStop(0, "rgba(255,255,240,1)");
-    glow.addColorStop(1, "rgba(255,245,200,0)");
-    context.fillStyle = glow;
-    context.fillRect(0, 0, 128, 128);
-    context.fillStyle = "rgba(255,252,230,0.95)";
-    context.beginPath();
-    for (let i = 0; i < 8; i += 1) {
-      const angle = (i / 8) * Math.PI * 2 - Math.PI / 2;
-      const radius = i % 2 === 0 ? 62 : 9;
-      context.lineTo(64 + Math.cos(angle) * radius, 64 + Math.sin(angle) * radius);
-    }
-    context.closePath();
-    context.fill();
-  });
+  const stars = new THREE.Group();
+  const starMaterial = new THREE.PointsMaterial();
   const sparkles: Array<{ mesh: ThreeTypes.Mesh; material: ThreeTypes.MeshBasicMaterial; phase: number; size: number }> = [];
-  ([[-1.35, 2.85, 0.32], [-0.35, 3.15, 0.24], [0.45, 2.75, 0.2], [1.6, 3.05, 0.26], [-1.6, 1.9, 0.2], [1.75, 1.75, 0.18]] as const).forEach(([x, y, size], i) => {
-    const material = new THREE.MeshBasicMaterial({ map: sparkleTexture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
-    mesh.position.set(x, y, -2.1);
-    mesh.scale.setScalar(size);
-    mesh.visible = false;
-    world.add(mesh);
-    sparkles.push({ mesh, material, phase: i * 1.3, size });
-  });
-
-  // ---------- Spaceships crossing the sky ----------
-  const saucerLights = [0x5ee7ff, 0xff8a3d, 0xb48cff, 0x7dff9a];
-  const buildSaucer = (scale: number) => {
-    const ship = new THREE.Group();
-    const body = new THREE.Group();
-    ship.add(body);
-    body.add(part(new THREE.SphereGeometry(0.22, 48, 24), brightSteel, { shadow: false, scale: [1, 0.22, 1] }));
-    body.add(part(new THREE.TorusGeometry(0.21, 0.018, 10, 64), steel, { shadow: false, rotation: [Math.PI / 2, 0, 0] }));
-    body.add(part(new THREE.SphereGeometry(0.09, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), pbr(0x8ff1ff, { roughness: 0.05, metalness: 0.1, clearcoat: 1, opacity: 0.75, emissive: 0x2bb8d8, emissiveIntensity: 0.4 }), { shadow: false, position: [0, 0.035, 0] }));
-    const lights: ThreeTypes.Mesh[] = [];
-    for (let i = 0; i < 10; i += 1) {
-      const a = (i / 10) * Math.PI * 2;
-      const light = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), neon(saucerLights[i % saucerLights.length]));
-      light.position.set(Math.cos(a) * 0.17, -0.03, Math.sin(a) * 0.17);
-      body.add(light);
-      lights.push(light);
-    }
-    const tractor = new THREE.Mesh(new THREE.CircleGeometry(0.07, 32), neon(CYAN_GLOW, 0.9));
-    tractor.rotation.x = Math.PI / 2;
-    tractor.position.y = -0.05;
-    body.add(tractor);
-    ship.scale.setScalar(scale);
-    world.add(ship);
-    return { ship, body, lights };
-  };
-  const ships = [
-    { ...buildSaucer(1), speed: 0.3, y: 2.95, z: -1.4, dir: 1, offset: 0 },
-    { ...buildSaucer(0.55), speed: 0.16, y: 2.35, z: -2.1, dir: -1, offset: 2.6 },
-  ];
-  ships.forEach((ship) => {
-    ship.ship.position.set(ship.dir > 0 ? -3.2 + ship.offset : 3.2 - ship.offset, ship.y, ship.z);
-  });
-
-  function update(elapsed: number, delta: number) {
-    // Deck and rim pulse gently; thruster flickers.
-    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.2);
-    deckMaterial.emissiveIntensity = 1.1 + pulse * 0.6;
-    rimGlow.color.setHSL(0.53, 1, 0.55 + pulse * 0.12);
-    const flicker = 0.85 + Math.sin(elapsed * 31) * 0.06 + Math.sin(elapsed * 17) * 0.05;
-    (beam.material as ThreeTypes.MeshBasicMaterial).opacity = 0.5 * flicker;
-    beam.scale.set(1, 0.95 + flicker * 0.1, 1);
-    core.scale.setScalar(0.92 + flicker * 0.1);
-    blinkers.forEach(({ mesh, phase }) => {
-      mesh.visible = Math.sin(elapsed * 2.6 + phase) > -0.3;
-    });
-    deckLight.intensity = 1.1 + pulse * 0.6;
-
-    // The holo ring on the deck breathes.
-    floorRing.scale.setScalar(1 + pulse * 0.06);
-    (floorRing.material as ThreeTypes.MeshBasicMaterial).opacity = 0.45 + pulse * 0.35;
-
-    panels.forEach(({ mesh, baseY, phase }) => {
-      mesh.position.y = baseY + Math.sin(elapsed * 1.1 + phase) * 0.04;
-      (mesh.material as ThreeTypes.MeshBasicMaterial).opacity = 0.8 + Math.sin(elapsed * 7 + phase) * 0.04 + (Math.sin(elapsed * 0.7 + phase) > 0.97 ? -0.4 : 0);
-    });
-
-    drones.forEach(({ group, rotors, eye, phase, radius, height }) => {
-      const t = elapsed * 0.42 + phase;
-      group.position.set(Math.sin(t) * radius, height + Math.sin(t * 2.1) * 0.08, Math.cos(t) * radius * 0.6);
-      group.rotation.set(Math.sin(t * 2.1) * 0.08, t + Math.PI / 2, Math.cos(t) * 0.18);
-      rotors.forEach((rotor, i) => {
-        rotor.rotation.z = elapsed * 40 + i;
-      });
-      eye.visible = Math.sin(elapsed * 3 + phase) > -0.6;
-    });
-
-    rays.rotation.z = 0.35 + Math.sin(elapsed * 0.1) * 0.02;
-    planet.rotation.y = elapsed * 0.08;
-
-    ships.forEach((ship) => {
-      ship.ship.position.x += delta * ship.speed * ship.dir;
-      if (ship.dir > 0 && ship.ship.position.x > 3.4) ship.ship.position.x = -3.4;
-      if (ship.dir < 0 && ship.ship.position.x < -3.4) ship.ship.position.x = 3.4;
-      ship.ship.position.y = ship.y + Math.sin(elapsed * 0.8 + ship.offset) * 0.05;
-      ship.body.rotation.set(Math.sin(elapsed * 0.9 + ship.offset) * 0.06, elapsed * 1.5 * ship.dir, -0.12 * ship.dir);
-      ship.lights.forEach((light, i) => {
-        light.visible = (Math.floor(elapsed * 6) + i) % 3 !== 0;
-      });
-    });
-  }
-
-  // The deck is flat at y = 0.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const groundAt = (_x: number, _z: number) => 0;
+  const update = () => {};
+  const groundAt = (_x: number, _z: number) => { void _x; void _z; return 0.006; };
   return { world, sun, moon, stars, starMaterial, sparkles, update, groundAt };
 }
 
@@ -1293,8 +855,8 @@ export function ToyAvatar() {
       shadowCanvas.width = shadowCanvas.height = 128;
       const shadowContext = shadowCanvas.getContext("2d")!;
       const gradient = shadowContext.createRadialGradient(64, 64, 4, 64, 64, 64);
-      gradient.addColorStop(0, "rgba(14,40,14,0.32)");
-      gradient.addColorStop(1, "rgba(14,40,14,0)");
+      gradient.addColorStop(0, "rgba(12,18,25,0.42)");
+      gradient.addColorStop(1, "rgba(12,18,25,0)");
       shadowContext.fillStyle = gradient;
       shadowContext.fillRect(0, 0, 128, 128);
       const shadowTexture = track(new THREE.CanvasTexture(shadowCanvas));
@@ -1411,16 +973,16 @@ export function ToyAvatar() {
 
       // ---------- Camera ----------
       const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
-      const lookTarget = new THREE.Vector3(0, 0.9, 0);
+      const lookTarget = new THREE.Vector3(0, 1.05, 0);
       function frame() {
         const width = Math.max(1, stage!.clientWidth);
         const height = Math.max(1, stage!.clientHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         renderer.setSize(width, height, false);
         camera.aspect = width / height;
         const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
         // Fit the island, character and sun: about 4.1 tall and 3.0 wide.
-        const distance = Math.max(2.05 / Math.tan(halfFov), 1.5 / (Math.tan(halfFov) * camera.aspect));
+        const distance = Math.max(1.65 / Math.tan(halfFov), 1.3 / (Math.tan(halfFov) * camera.aspect));
         camera.position.set(0, 1.5, distance);
         camera.lookAt(lookTarget);
         camera.updateProjectionMatrix();
@@ -1525,9 +1087,9 @@ export function ToyAvatar() {
           dragYaw *= 0.95;
         }
         const ease = 1 - Math.pow(1 - intro, 3);
-        rig.rotation.y = dragYaw + gaze.x * 0.18;
-        rig.rotation.x = -gaze.y * 0.04;
-        rig.position.y = Math.sin(elapsed * 0.9) * 0.04 + (1 - ease) * -0.5;
+        rig.rotation.y = dragYaw + gaze.x * 0.08;
+        rig.rotation.x = -gaze.y * 0.015;
+        rig.position.y = (1 - ease) * -0.16;
         rig.scale.setScalar(0.85 + ease * 0.15);
         // Pop off / back onto the island when the scroll guide takes over.
         presence += (presenceTarget - presence) * (1 - Math.exp(-delta * 9));
@@ -1666,10 +1228,8 @@ export function ToyAvatar() {
       </div>
       <div ref={hostRef} className="hero-orbit__canvas-host" />
       <figcaption className="hero-orbit__description">
-        A futuristic 3D scene of a robot standing on a floating hover-pad with glowing rings,
-        holographic panels, orbiting drones and flying saucers, under a ringed planet by day or a
-        moon and stars by night. The robot follows the cursor with its head, waves,
-        salutes, claps or dances when clicked, and the island can be dragged to spin. Robot model
+        An interactive robot on a softly lit graphite display pedestal. The robot follows
+        the cursor, waves, salutes, claps or dances when clicked. Drag to turn the stage. Robot model
         rig by Beneth Borromeo (CC BY 4.0), animations from Adobe Mixamo, fan-made Chappie
         character © Sony Pictures / MRC.
       </figcaption>

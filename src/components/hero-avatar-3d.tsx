@@ -22,9 +22,21 @@ const IDLE_URL = "/models/idle.fbx";
 const WAVE_URL = "/models/wave.fbx";
 
 export function HeroAvatar() {
+  const [entered, setEntered] = useState(false);
+
+  useEffect(() => {
+    const ready = () => setEntered(true);
+    window.addEventListener("portfolio:entered", ready);
+    const frame = requestAnimationFrame(() => {
+      if (!document.querySelector(".welcome-screen[open]")) ready();
+    });
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("portfolio:entered", ready); };
+  }, []);
+
   const [mode, setMode] = useState<"checking" | "3d" | "2d">("checking");
 
   useEffect(() => {
+    if (!entered) return;
     let cancelled = false;
     fetch(MODEL_URL, { method: "HEAD" })
       .then((response) => {
@@ -36,7 +48,9 @@ export function HeroAvatar() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [entered]);
+
+  if (!entered) return <div className="hero-orbit" aria-hidden="true" />;
 
   // A real model file wins; otherwise the coded 3D island scene.
   if (mode === "3d") return <Avatar3D onFail={() => setMode("2d")} />;
